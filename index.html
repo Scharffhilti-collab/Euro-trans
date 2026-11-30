@@ -792,7 +792,7 @@ function metroGeo(){return {type:'FeatureCollection',features:metros.map(m=>{con
 function nearestMetro(p,maxKm){let b=null,bd=maxKm;for(const m of metros){const d=km(p,m.c);if(d<bd){bd=d;b=m;}}return b?{m:b,d:bd}:null;}
 
 // ---------------- Handelsmodell: Güter zwischen Märkten auf echten Wegen ----------------
-const MODEL_VER='m9a';let MODEL=null,modelInfo='',kcal=1,kcalN=0,kFit=0;
+const MODEL_VER='m9b';let MODEL=null,modelInfo='',kcal=1,kcalN=0,kFit=0;
 const LKW=mt=>mt*1e6/12/300*kcal;            // Mio. t/Jahr → Lkw pro Tag (12 t je Fahrt, 300 Tage)
 const ZUEGE=mt=>mt*1e6/1100/330;             // Mio. t/Jahr → Güterzüge pro Tag (1.100 t je Zug)
 function pctl(a,q){if(!a.length)return 1;const s=a.slice().sort((x,y)=>x-y);return s[Math.min(s.length-1,Math.floor(q*(s.length-1)))];}
