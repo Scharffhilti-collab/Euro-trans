@@ -805,7 +805,7 @@ function runWorker(input){return new Promise((res,rej)=>{let w;try{w=new Worker(
  w.onmessage=e=>{const d=e.data;if(d.done){res(d.res);w.terminate();}else if(d.error){rej(new Error(d.error));w.terminate();}else srcStatus('model','Handelsmodell (Wege zwischen Märkten)','busy',d.prog+' % · '+d.msg);};w.onerror=e=>{rej(new Error(e.message));};w.postMessage(input);});}
 async function loadModel(){const L='Handelsmodell (Wege zwischen Märkten)';srcStatus('model',L,'busy','wartet auf Wirtschafts- und Hafendaten …');await Promise.all([gdpReady,portsReady,chokesReady,goodsReady]);
  try{const input={metros:metros.map(m=>[m.c[0],m.c[1],m.gdp,m.cc]),ports:ports.map(p=>{const nm=nearestMetro([p.lon,p.lat],1500);return [p.lon,p.lat,p.imp,p.exp,nm?nm.m.cc:'XX'];}),chokes:chokes.map(c=>[c.n,c.lon,c.lat,c.cap/c.days/1e3]),water:corr.map(c=>c.geo?null:c.raw),goods:GOODSIN,regions:REGIONS};
-  const r=await cached(MODEL_VER+(GOODSIN&&GOODSIN.B?'ct':'wb'),30,()=>runWorker(input));MODEL=r.v;const s=MODEL.stats||{};modelInfo=`${fmt(s.origins||0)} Märkte und Häfen, ${fmt(s.ports||0)} Seehäfen`;
+  const MK=MODEL_VER+(GOODSIN&&GOODSIN.B?'ct':'wb');const r=await cached(MK,30,async()=>{if(!/export/.test(location.hash)&&MK.endsWith('wb')){try{srcStatus('model',L,'busy','lädt fertig berechnetes Modell …');const P=await loadData('et_modell.js','ET_MODELL');if(P&&P.k===MK)return P.v;}catch(e){console.warn('Modell-Datei',e);}}return runWorker(input);});MODEL=r.v;const s=MODEL.stats||{};modelInfo=`${fmt(s.origins||0)} Märkte und Häfen, ${fmt(s.ports||0)} Seehäfen`;
   srcStatus('model',L,'ok',MODEL.road.length+MODEL.rail.length+MODEL.sea.length+' Handelswege'+(r.cache?'':' · '+fmt1((s.ms||0)/1000)+' s'));prepModel();}catch(e){console.warn(e);srcStatus('model',L,'err','Berechnung fehlgeschlagen');}}
 
 // Eichung der Warengruppen je Verkehrsträger an gemessene Zusammensetzungen (Tonnen-km):
@@ -1558,6 +1558,14 @@ const qs=document.createElement('section');qs.className='sec';qs.id='vsec-quelle
 document.getElementById('vsec-x').after(qs);
 document.querySelectorAll('[data-vonly="waren"]').forEach(x=>x.remove());
 {const ct=document.getElementById('ct-key');if(ct){const d=ct.closest('details');if(d)d.style.display='none';}}
+
+// ---------- Export des berechneten Modells (#export) – einmalig, um es fest mitzuliefern ----------
+if(/export/.test(location.hash))(async()=>{const box=document.createElement('div');box.style.cssText='position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:99999;background:#161a26;border:2px solid #ffcf5a;border-radius:14px;padding:22px 26px;color:#fff;font:15px system-ui;text-align:center;max-width:90vw';box.textContent='Modell wird berechnet … (bis zu 2 Minuten)';document.body.appendChild(box);
+ while(!(SRC.model&&SRC.model.st!=='busy'))await new Promise(r=>setTimeout(r,1000));
+ const MK=MODEL_VER+(GOODSIN&&GOODSIN.B?'ct':'wb');const c=await DB.get(MK);if(!c){box.textContent='Kein Modell im Speicher ('+MK+').';return;}
+ const js=JSON.stringify({k:MK,v:c.v});let blob=new Blob([js],{type:'application/json'}),ext='.json';try{blob=await new Response(new Blob([js]).stream().pipeThrough(new CompressionStream('gzip'))).blob();ext='.json.gz';}catch(e){}
+ const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download='euro_trans_modell_'+MK+ext;a.textContent='⬇ Modell speichern ('+(blob.size/1e6).toFixed(1).replace('.',',')+' MB)';a.style.cssText='display:inline-block;margin-top:12px;background:#ffcf5a;color:#000;padding:12px 22px;border-radius:10px;font-weight:600;text-decoration:none';
+ box.textContent='Fertig. Bitte einmal klicken – die Datei landet im Download-Ordner:';box.appendChild(document.createElement('br'));box.appendChild(a);})();
 
 map.on('load',()=>setTimeout(()=>setView(state.view),0));
 </script>
